@@ -1,0 +1,49 @@
+# Mantém o banco grátis (Supabase) acordado: projeto grátis parado 7 dias é pausado.
+# No dia 1 de cada mês, grava 1 linha no repositório: o GitHub desliga a tarefa agendada de repositório parado há 60 dias.
+name: Manter o banco acordado
+
+on:
+  schedule:
+    - cron: '17 11 */3 * *' # dias 1, 4, 7, ... às 08h17 de Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cutucar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Cutuca o banco
+        env:
+          URL: https://eqeiuiudzegkseaoqbqc.supabase.co
+          CHAVE: sb_publishable_zNFh-vyFPQudMAXdSJt_fw_k7U4k_pv
+        run: |
+          for tentativa in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/ping" -H "apikey: $CHAVE" -H "Content-Type: application/json" -d '{}'; then
+              echo
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "O banco não respondeu. Veja no painel da Supabase se o projeto foi pausado."
+          exit 1
+
+      - name: Vê se é dia 1
+        id: dia
+        run: echo "primeiro=$([ "$(date -u +%d)" = "01" ] && echo sim || echo nao)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: github.event_name == 'schedule' && steps.dia.outputs.primeiro == 'sim'
+
+      - name: Grava a linha do mês
+        if: github.event_name == 'schedule' && steps.dia.outputs.primeiro == 'sim'
+        run: |
+          mkdir -p robo
+          date -u +"%Y-%m-%d %H:%M UTC" > robo/ultimo-ping.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add robo/ultimo-ping.txt
+          git commit -m "robô: banco acordado em $(date -u +%Y-%m-%d)" || exit 0
+          git push

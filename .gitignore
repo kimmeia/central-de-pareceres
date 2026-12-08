@@ -1,0 +1,6 @@
+# dados das instituições nunca entram aqui (o repositório é público)
+*.xlsx
+*.xls
+*.csv
+dados-*.json
+node_modules/
